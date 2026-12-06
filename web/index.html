@@ -85,6 +85,11 @@
     .empty { padding: 4px 20px 19px; color: var(--muted); font-size: 13px; }
     .error { margin: 13px 2px 0; color: #a74432; font-size: 13px; }
     .foot { margin: 15px 2px 0; color: var(--muted); font-size: 12px; }
+    @media (min-width: 601px) and (max-width: 1280px) {
+      .shell { width: min(1040px, 100%); padding: 28px 24px 40px; }
+      .inputs { padding: 22px; }
+      .grid { column-gap: 26px; }
+    }
     @media (max-width: 600px) {
       .shell { padding: 22px 14px 32px; }
       header { margin-bottom: 16px; }
