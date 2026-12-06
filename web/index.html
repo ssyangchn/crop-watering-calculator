@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f6f1">
+  <title>作物浇水成熟计算器</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #202a24;
+      --muted: #66736b;
+      --line: #dce5dc;
+      --green: #28724f;
+      --green-dark: #1d5b3e;
+      --green-pale: #edf7ef;
+      --surface: #ffffff;
+      --page: #f3f6f1;
+      --amber: #fff6e4;
+      --shadow: 0 16px 42px rgba(34, 61, 43, .08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      background: radial-gradient(ellipse at 15% 0%, #e9f2e8, transparent 42%), var(--page);
+      color: var(--ink);
+      font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+      line-height: 1.5;
+    }
+    .shell { width: min(860px, 100%); margin: 0 auto; padding: 36px 22px 48px; }
+    header { margin: 0 0 22px; }
+    .eyebrow { margin: 0 0 7px; color: var(--green); font-size: 12px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(25px, 4vw, 34px); letter-spacing: -.035em; line-height: 1.2; }
+    .intro { margin: 9px 0 0; color: var(--muted); font-size: 14px; }
+    .card { background: var(--surface); border: 1px solid rgba(203, 216, 204, .85); border-radius: 20px; box-shadow: var(--shadow); }
+    .inputs { padding: 24px; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 22px; }
+    .field { min-width: 0; }
+    .field.full { grid-column: 1 / -1; }
+    label, .field-label { display: block; margin-bottom: 8px; color: #344238; font-size: 13px; font-weight: 700; }
+    select, input[type="number"], input[type="time"] {
+      width: 100%; min-height: 46px; padding: 10px 13px; border: 1px solid #cfdacf; border-radius: 11px;
+      background: #fff; color: var(--ink); font: inherit; font-size: 16px; outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    select:focus, input:focus { border-color: #59a77a; box-shadow: 0 0 0 3px rgba(79, 157, 107, .15); }
+    .inline { display: flex; align-items: center; gap: 9px; }
+    .inline input[type="number"] { width: 88px; }
+    .unit { color: var(--muted); font-size: 14px; }
+    .suffix { display: flex; align-items: center; gap: 9px; }
+    .suffix input { flex: 1; min-width: 0; }
+    .date-line { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
+    .date-line .field-label { margin: 0; white-space: nowrap; }
+    .date-controls { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .day-buttons { display: flex; gap: 5px; padding: 4px; background: #f0f4ef; border: 1px solid #e0e8df; border-radius: 11px; }
+    .day-button {
+      min-height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: #59675d;
+      font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
+    }
+    .day-button[aria-pressed="true"] { background: var(--green); color: white; box-shadow: 0 2px 5px rgba(28, 91, 62, .2); }
+    input[type="time"] { width: 126px; min-height: 42px; padding: 7px 10px; font-variant-numeric: tabular-nums; }
+    .now-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 14px; border-top: 1px solid #edf1ec; color: var(--muted); font-size: 13px; }
+    .refresh { padding: 6px 11px; border: 1px solid #d7e1d6; border-radius: 8px; background: #fff; color: #415548; font: inherit; cursor: pointer; }
+    .refresh:hover { background: #f5f8f4; }
+    .results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 17px; }
+    .result { padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fff; min-width: 0; }
+    .result.primary { grid-column: 1 / -1; padding: 18px 20px; border-color: #c7e3ce; background: linear-gradient(110deg, #edf8ef, #f5fbf5); }
+    .result-label { margin: 0 0 7px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+    .result-value { margin: 0; color: #26342a; font-size: 18px; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .result.primary .result-label { color: #39734f; }
+    .result.primary .result-value { color: var(--green-dark); font-size: clamp(24px, 5vw, 32px); line-height: 1.2; }
+    .result-note { margin: 7px 0 0; color: #667d6c; font-size: 12px; }
+    .plan { margin-top: 18px; overflow: hidden; }
+    .plan-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 17px 20px 12px; }
+    .plan-head h2 { margin: 0; font-size: 16px; }
+    .plan-head span { color: var(--muted); font-size: 12px; }
+    .plan-list { list-style: none; margin: 0; padding: 0 20px 16px; }
+    .plan-item { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 11px 0; border-top: 1px solid #edf1ec; font-size: 13px; }
+    .plan-item:first-child { border-top: 0; }
+    .plan-number { color: var(--muted); font-weight: 650; }
+    .plan-time { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .plan-kind { color: var(--muted); }
+    .plan-saved { color: var(--green-dark); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .empty { padding: 4px 20px 19px; color: var(--muted); font-size: 13px; }
+    .error { margin: 13px 2px 0; color: #a74432; font-size: 13px; }
+    .foot { margin: 15px 2px 0; color: var(--muted); font-size: 12px; }
+    @media (max-width: 600px) {
+      .shell { padding: 22px 14px 32px; }
+      header { margin-bottom: 16px; }
+      .inputs { padding: 18px 15px; border-radius: 16px; }
+      .grid { gap: 15px 12px; }
+      .field.full { grid-column: 1 / -1; }
+      .date-line { grid-template-columns: 1fr; gap: 8px; }
+      .date-controls { justify-content: space-between; }
+      .day-button { padding: 0 10px; }
+      input[type="time"] { width: 116px; }
+      .results { gap: 9px; margin-top: 12px; }
+      .result { padding: 13px 12px; border-radius: 12px; }
+      .result-value { font-size: 15px; }
+      .result.primary { padding: 16px 15px; }
+      .plan-head { padding: 15px 15px 10px; }
+      .plan-list { padding: 0 15px 13px; }
+      .plan-item { grid-template-columns: 43px minmax(0, 1fr); gap: 4px 8px; }
+      .plan-saved { grid-column: 2; }
+    }
+    @media (max-width: 370px) {
+      .grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+      .date-controls { flex-wrap: wrap; }
+      .day-buttons { flex: 1; justify-content: space-between; }
+      input[type="time"] { flex: 1; }
+      .result-value { font-size: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <p class="eyebrow">GARDEN TIMING</p>
+      <h1>作物浇水成熟计算器</h1>
+      <p class="intro">根据当前成熟预估和浇水效果，安排更合适的浇水时机。</p>
+    </header>
+
+    <section class="card inputs" aria-label="计算输入">
+      <div class="grid">
+        <div class="field">
+          <label for="cropDuration">作物成熟时间</label>
+          <select id="cropDuration">
+            <option value="32" selected>32 小时</option>
+            <option value="16">16 小时</option>
+            <option value="12">12 小时</option>
+            <option value="6">6 小时</option>
+            <option value="1">1 小时</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="reductionPercent">成熟时间减少比例</label>
+          <div class="suffix"><input id="reductionPercent" type="number" min="0" max="100" step="0.1" value="7" inputmode="decimal"><span class="unit">%</span></div>
+        </div>
+        <div class="field">
+          <label for="wetHours">上次浇水旧效果剩余</label>
+          <div class="inline">
+            <input id="wetHours" type="number" min="0" max="24" step="1" value="0" inputmode="numeric" aria-label="剩余小时">
+            <span class="unit">小时</span>
+            <input id="wetMinutes" type="number" min="0" max="59" step="1" value="0" inputmode="numeric" aria-label="剩余分钟">
+            <span class="unit">分钟</span>
+          </div>
+        </div>
+        <div class="field full date-line">
+          <span class="field-label">当前预期成熟时间</span>
+          <div class="date-controls">
+            <div class="day-buttons" role="group" aria-label="预计成熟日期">
+              <button class="day-button" type="button" data-day="0" aria-pressed="false">今天</button>
+              <button class="day-button" type="button" data-day="1" aria-pressed="true">明天</button>
+              <button class="day-button" type="button" data-day="2" aria-pressed="false">后天</button>
+            </div>
+            <input id="maturityTime" type="time" aria-label="预计成熟时间">
+          </div>
+        </div>
+      </div>
+      <div class="now-row">
+        <span id="nowText">当前时间：—</span>
+        <button id="refresh" class="refresh" type="button">刷新时间</button>
+      </div>
+      <p id="error" class="error" role="alert" hidden></p>
+    </section>
+
+    <section class="results" aria-live="polite" aria-label="计算结果">
+      <article class="result">
+        <p class="result-label">下次最早可浇水</p>
+        <p id="earliestWater" class="result-value">—</p>
+      </article>
+      <article class="result">
+        <p class="result-label">该次减少成熟</p>
+        <p id="earliestReduction" class="result-value">—</p>
+      </article>
+      <article class="result">
+        <p class="result-label">下次最晚浇水</p>
+        <p id="latestWater" class="result-value">—</p>
+      </article>
+      <article class="result">
+        <p class="result-label">该次减少成熟</p>
+        <p id="latestReduction" class="result-value">—</p>
+      </article>
+      <article class="result primary">
+        <p class="result-label">预计最早成熟时间</p>
+        <p id="earliestMaturity" class="result-value">—</p>
+        <p id="maturityNote" class="result-note"></p>
+      </article>
+    </section>
+
+    <section class="card plan" aria-label="最晚浇水计划">
+      <div class="plan-head"><h2>最晚浇水计划</h2><span>逐次计算，直到成熟</span></div>
+      <ol id="planList" class="plan-list"></ol>
+      <p id="planEmpty" class="empty" hidden></p>
+    </section>
+    <p class="foot">所有计算仅在此设备本地完成，不会上传输入数据。</p>
+  </main>
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const cropDuration = $('cropDuration');
+      const reductionPercent = $('reductionPercent');
+      const wetHours = $('wetHours');
+      const wetMinutes = $('wetMinutes');
+      const maturityTime = $('maturityTime');
+      const dayButtons = [...document.querySelectorAll('[data-day]')];
+      let maturityDay = 1;
+
+      const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+      const roundSeconds = (value) => Math.floor(value + 0.5);
+      const pad = (value) => String(value).padStart(2, '0');
+      const formatDuration = (seconds) => {
+        let total = Math.max(0, Math.round(seconds));
+        const hours = Math.floor(total / 3600);
+        total %= 3600;
+        const minutes = Math.floor(total / 60);
+        const secs = total % 60;
+        return `${hours}:${pad(minutes)}:${pad(secs)}`;
+      };
+      const formatDateTime = (date) => {
+        const today = new Date();
+        const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        const offset = Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate()) - start) / 86400000);
+        const dayName = ({ '-1': '昨天', 0: '今天', 1: '明天', 2: '后天' })[offset] || `${date.getMonth() + 1}月${date.getDate()}日`;
+        return `${dayName} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+      };
+      const setOutput = (id, value) => { $(id).textContent = value; };
+
+      function setMaturityDay(day) {
+        maturityDay = day;
+        dayButtons.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.day) === day)));
+        calculate();
+      }
+
+      function calculate() {
+        const now = new Date();
+        $('nowText').textContent = `当前时间：${formatDateTime(now)}`;
+        $('error').hidden = true;
+        const tHours = Number(cropDuration.value);
+        const p = Number(reductionPercent.value);
+        const oldHours = Number(wetHours.value);
+        const oldMinutes = Number(wetMinutes.value);
+        if (!Number.isFinite(p) || p < 0 || p > 100 || !Number.isFinite(oldHours) || oldHours < 0 || oldHours > 24 || !Number.isFinite(oldMinutes) || oldMinutes < 0 || oldMinutes > 59) {
+          $('error').textContent = '请检查比例和旧效果剩余时间。比例需为 0–100，小时需为 0–24，分钟需为 0–59。';
+          $('error').hidden = false;
+          return;
+        }
+
+        const [hour, minute] = (maturityTime.value || '00:00').split(':').map(Number);
+        const maturity = new Date(now.getFullYear(), now.getMonth(), now.getDate() + maturityDay, hour, minute, 0, 0);
+        if (maturity <= now) {
+          $('error').textContent = '预计成熟时间需晚于当前时间；请调整时刻或选择明天/后天。';
+          $('error').hidden = false;
+          return;
+        }
+
+        const wetSeconds = tHours * 0.4 * 3600;
+        const minimumSeconds = Math.ceil(tHours * 0.044 * 3600);
+        const baseReduction = 0.1 * tHours * (1 - p / 100) * 3600;
+        const oldRemaining = Math.min(wetSeconds, oldHours * 3600 + oldMinutes * 60);
+        const elapsedSinceWater = wetSeconds - oldRemaining;
+        const lastWater = new Date(now.getTime() - elapsedSinceWater * 1000);
+        const earliestWait = Math.ceil(Math.max(0, minimumSeconds - elapsedSinceWater));
+        const earliestWater = new Date(now.getTime() + earliestWait * 1000);
+        const reductionAt = (elapsed) => roundSeconds(baseReduction * clamp(elapsed / wetSeconds, 0, 1));
+
+        setOutput('earliestWater', maturity <= earliestWater ? '成熟前已无法再浇水' : formatDateTime(earliestWater));
+        setOutput('earliestReduction', maturity <= earliestWater ? '—' : formatDuration(reductionAt(elapsedSinceWater + earliestWait)));
+        const list = $('planList');
+        list.replaceChildren();
+        $('planEmpty').hidden = true;
+
+        if (maturity <= earliestWater) {
+          setOutput('latestWater', '无需再浇水');
+          setOutput('latestReduction', '—');
+          setOutput('earliestMaturity', formatDateTime(maturity));
+          $('maturityNote').textContent = '预计会在达到下次浇水间隔前自然成熟。';
+          $('planEmpty').textContent = '成熟前无需再次浇水。';
+          $('planEmpty').hidden = false;
+          return;
+        }
+
+        let forecastMaturity = new Date(maturity);
+        let previousWater = lastWater;
+        let finalByWatering = false;
+        let finalWaterCount = 0;
+        let firstPlannedWater = null;
+        const maxCycles = 1000;
+
+        for (let number = 1; number <= maxCycles; number++) {
+          let eligible = new Date(previousWater.getTime() + minimumSeconds * 1000);
+          if (eligible < now) eligible = new Date(now);
+          const effectEnd = new Date(previousWater.getTime() + wetSeconds * 1000);
+          if (forecastMaturity <= eligible) break;
+
+          const searchEnd = effectEnd < forecastMaturity ? effectEnd : forecastMaturity;
+          let low = Math.ceil((eligible - now) / 1000);
+          let high = Math.floor((searchEnd - now) / 1000);
+          let triggerSecond = null;
+          while (low <= high) {
+            const mid = Math.floor((low + high) / 2);
+            const when = new Date(now.getTime() + mid * 1000);
+            const saved = reductionAt((when - previousWater) / 1000);
+            if (when.getTime() + saved * 1000 >= forecastMaturity.getTime()) {
+              triggerSecond = mid;
+              high = mid - 1;
+            } else {
+              low = mid + 1;
+            }
+          }
+
+          let waterAt;
+          let saved;
+          let reason;
+          if (triggerSecond !== null) {
+            waterAt = new Date(now.getTime() + triggerSecond * 1000);
+            saved = reductionAt((waterAt - previousWater) / 1000);
+            reason = '浇后立即成熟';
+            forecastMaturity = new Date(waterAt);
+            finalByWatering = true;
+            finalWaterCount = number;
+          } else {
+            if (forecastMaturity <= effectEnd) break;
+            waterAt = eligible > effectEnd ? eligible : effectEnd;
+            if (waterAt >= forecastMaturity) break;
+            saved = reductionAt((waterAt - previousWater) / 1000);
+            reason = '旧效果结束';
+            forecastMaturity = new Date(forecastMaturity.getTime() - saved * 1000);
+            previousWater = waterAt;
+          }
+
+          if (firstPlannedWater === null) firstPlannedWater = { when: waterAt, saved };
+          const item = document.createElement('li');
+          item.className = 'plan-item';
+          item.innerHTML = `<span class="plan-number">第 ${number} 次</span><span><span class="plan-time"></span> <span class="plan-kind"></span></span><span class="plan-saved"></span>`;
+          item.querySelector('.plan-time').textContent = formatDateTime(waterAt);
+          item.querySelector('.plan-kind').textContent = `· ${reason}`;
+          item.querySelector('.plan-saved').textContent = `−${formatDuration(saved)}`;
+          list.append(item);
+          if (finalByWatering) break;
+        }
+
+        if (firstPlannedWater) {
+          setOutput('latestWater', formatDateTime(firstPlannedWater.when));
+          setOutput('latestReduction', formatDuration(firstPlannedWater.saved));
+        } else {
+          setOutput('latestWater', '无需再浇水');
+          setOutput('latestReduction', '—');
+        }
+        setOutput('earliestMaturity', formatDateTime(forecastMaturity));
+        $('maturityNote').textContent = finalByWatering ? `预计第 ${finalWaterCount} 次浇水后成熟` : '按计划浇水后的预计成熟时间';
+        if (list.children.length === 0) {
+          $('planEmpty').textContent = '预计成熟前无需再次浇水。';
+          $('planEmpty').hidden = false;
+        }
+      }
+
+      dayButtons.forEach((button) => button.addEventListener('click', () => setMaturityDay(Number(button.dataset.day))));
+      document.querySelectorAll('input, select').forEach((control) => control.addEventListener('input', calculate));
+      $('refresh').addEventListener('click', calculate);
+      maturityTime.value = `${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`;
+      // Default estimate: eight hours from now, rounded to a whole minute.
+      const initial = new Date(Date.now() + 8 * 3600 * 1000);
+      setMaturityDay(Math.floor((new Date(initial.getFullYear(), initial.getMonth(), initial.getDate()) - new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) / 86400000));
+      maturityTime.value = `${pad(initial.getHours())}:${pad(initial.getMinutes())}`;
+      calculate();
+      window.setInterval(calculate, 15000);
+    })();
+  </script>
+</body>
+</html>
+
