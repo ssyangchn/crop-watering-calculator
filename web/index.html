@@ -272,9 +272,15 @@
         const earliestWait = Math.ceil(Math.max(0, minimumSeconds - elapsedSinceWater));
         const earliestWater = new Date(now.getTime() + earliestWait * 1000);
         const reductionAt = (elapsed) => roundSeconds(baseReduction * clamp(elapsed / wetSeconds, 0, 1));
+        const effectiveReductionAt = (elapsed, targetMaturity, waterAt) => Math.min(
+          reductionAt(elapsed),
+          Math.max(0, Math.floor((targetMaturity.getTime() - waterAt.getTime()) / 1000)),
+        );
 
         setOutput('earliestWater', maturity <= earliestWater ? '成熟前已无法再浇水' : formatDateTime(earliestWater));
-        setOutput('earliestReduction', maturity <= earliestWater ? '—' : formatDuration(reductionAt(elapsedSinceWater + earliestWait)));
+        setOutput('earliestReduction', maturity <= earliestWater ? '—' : formatDuration(
+          effectiveReductionAt(elapsedSinceWater + earliestWait, maturity, earliestWater),
+        ));
         const list = $('planList');
         list.replaceChildren();
         $('planEmpty').hidden = true;
@@ -323,7 +329,7 @@
           let reason;
           if (triggerSecond !== null) {
             waterAt = new Date(now.getTime() + triggerSecond * 1000);
-            saved = reductionAt((waterAt - previousWater) / 1000);
+            saved = effectiveReductionAt((waterAt - previousWater) / 1000, forecastMaturity, waterAt);
             reason = '浇后立即成熟';
             forecastMaturity = new Date(waterAt);
             finalByWatering = true;
@@ -332,7 +338,7 @@
             if (forecastMaturity <= effectEnd) break;
             waterAt = eligible > effectEnd ? eligible : effectEnd;
             if (waterAt >= forecastMaturity) break;
-            saved = reductionAt((waterAt - previousWater) / 1000);
+            saved = effectiveReductionAt((waterAt - previousWater) / 1000, forecastMaturity, waterAt);
             reason = '旧效果结束';
             forecastMaturity = new Date(forecastMaturity.getTime() - saved * 1000);
             previousWater = waterAt;
