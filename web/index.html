@@ -258,15 +258,19 @@
           return;
         }
         const now = new Date();
-        const durationSeconds = Number(cropDuration.value) * 3600 * (1 - p / 100);
+        const tHours = Number(cropDuration.value);
+        const actualMaturitySeconds = tHours * 3600 * (1 - p / 100);
+        const firstWaterReductionSeconds = actualMaturitySeconds * 0.1;
+        const durationSeconds = actualMaturitySeconds - firstWaterReductionSeconds;
+        const wetRemainingSeconds = tHours * 0.4 * 3600;
         const target = new Date(Math.round((now.getTime() + durationSeconds * 1000) / 60000) * 60000);
         const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         const targetDay = new Date(target.getFullYear(), target.getMonth(), target.getDate());
         maturityDay = Math.round((targetDay - today) / 86400000);
         dayButtons.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.day) === maturityDay)));
         maturityTime.value = `${pad(target.getHours())}:${pad(target.getMinutes())}`;
-        wetHours.value = '0';
-        wetMinutes.value = '0';
+        wetHours.value = String(Math.floor(wetRemainingSeconds / 3600));
+        wetMinutes.value = String(Math.floor((wetRemainingSeconds % 3600) / 60));
         calculate();
       }
 
