@@ -284,7 +284,9 @@
           Math.max(0, Math.floor((targetMaturity.getTime() - waterAt.getTime()) / 1000)),
         );
 
-        setOutput('earliestWater', maturity <= earliestWater ? '成熟前已无法再浇水' : formatDateTime(earliestWater));
+        setOutput('earliestWater', maturity <= earliestWater
+          ? '成熟前已无法再浇水'
+          : (immediateMaturityAtEarliest && earliestWait === 0 ? '当前' : formatDateTime(earliestWater)));
         $('earliestWaterCard').classList.toggle('actionable', immediateMaturityAtEarliest);
         $('earliestWaterNote').hidden = !immediateMaturityAtEarliest;
         $('earliestWaterNote').textContent = earliestWait === 0
@@ -374,7 +376,9 @@
           setOutput('latestWater', '无需再浇水');
           setOutput('latestReduction', '—');
         }
-        setOutput('earliestMaturity', formatDateTime(forecastMaturity));
+        setOutput('earliestMaturity', immediateMaturityAtEarliest && earliestWait === 0
+          ? '当前'
+          : formatDateTime(forecastMaturity));
         $('maturityNote').textContent = immediateMaturityAtEarliest
           ? (earliestWait === 0 ? '现在浇水，作物就会立即成熟' : '最早可浇水时，作物会立即成熟')
           : (finalByWatering ? `预计第 ${finalWaterCount} 次浇水后成熟` : '按计划浇水后的预计成熟时间');
