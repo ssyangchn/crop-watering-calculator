@@ -63,6 +63,7 @@
     .now-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 14px; border-top: 1px solid #edf1ec; color: var(--muted); font-size: 13px; }
     .refresh { padding: 6px 11px; border: 1px solid #d7e1d6; border-radius: 8px; background: #fff; color: #415548; font: inherit; cursor: pointer; }
     .refresh:hover { background: #f5f8f4; }
+    .now-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 17px; }
     .result { padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fff; min-width: 0; }
     .result.primary { grid-column: 1 / -1; padding: 18px 20px; border-color: #c7e3ce; background: linear-gradient(110deg, #edf8ef, #f5fbf5); }
@@ -117,6 +118,8 @@
     @media (max-width: 370px) {
       .grid { grid-template-columns: 1fr; }
       .field.full { grid-column: auto; }
+      .now-row { flex-wrap: wrap; }
+      .now-actions { margin-left: auto; }
       .date-controls { flex-wrap: wrap; }
       .day-buttons { flex: 1; justify-content: space-between; }
       input[type="time"] { flex: 1; }
@@ -146,7 +149,7 @@
         </div>
         <div class="field">
           <label for="reductionPercent">成熟时间减少比例</label>
-          <div class="suffix"><input id="reductionPercent" type="number" min="0" max="100" step="0.1" value="7" inputmode="decimal"><span class="unit">%</span></div>
+          <div class="suffix"><input id="reductionPercent" type="number" min="0" max="7" step="0.1" value="7" inputmode="decimal"><span class="unit">%</span></div>
         </div>
         <div class="field">
           <label for="wetHours">上次浇水旧效果剩余</label>
@@ -171,7 +174,10 @@
       </div>
       <div class="now-row">
         <span id="nowText">当前时间：—</span>
-        <button id="refresh" class="refresh" type="button">刷新时间</button>
+        <div class="now-actions">
+          <button id="reset" class="refresh" type="button">重置输入</button>
+          <button id="refresh" class="refresh" type="button">刷新时间</button>
+        </div>
       </div>
       <p id="error" class="error" role="alert" hidden></p>
     </section>
@@ -245,6 +251,25 @@
         calculate();
       }
 
+      function resetInputsForSelectedCrop() {
+        const p = Number(reductionPercent.value);
+        if (!Number.isFinite(p) || p < 0 || p > 7) {
+          calculate();
+          return;
+        }
+        const now = new Date();
+        const durationSeconds = Number(cropDuration.value) * 3600 * (1 - p / 100);
+        const target = new Date(Math.round((now.getTime() + durationSeconds * 1000) / 60000) * 60000);
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const targetDay = new Date(target.getFullYear(), target.getMonth(), target.getDate());
+        maturityDay = Math.round((targetDay - today) / 86400000);
+        dayButtons.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.day) === maturityDay)));
+        maturityTime.value = `${pad(target.getHours())}:${pad(target.getMinutes())}`;
+        wetHours.value = '0';
+        wetMinutes.value = '0';
+        calculate();
+      }
+
       function calculate() {
         const now = new Date();
         $('nowText').textContent = `当前时间：${formatDateTime(now)}`;
@@ -253,8 +278,8 @@
         const p = Number(reductionPercent.value);
         const oldHours = Number(wetHours.value);
         const oldMinutes = Number(wetMinutes.value);
-        if (!Number.isFinite(p) || p < 0 || p > 100 || !Number.isFinite(oldHours) || oldHours < 0 || oldHours > 24 || !Number.isFinite(oldMinutes) || oldMinutes < 0 || oldMinutes > 59) {
-          $('error').textContent = '请检查比例和旧效果剩余时间。比例需为 0–100，小时需为 0–24，分钟需为 0–59。';
+        if (!Number.isFinite(p) || p < 0 || p > 7 || !Number.isFinite(oldHours) || oldHours < 0 || oldHours > 24 || !Number.isFinite(oldMinutes) || oldMinutes < 0 || oldMinutes > 59) {
+          $('error').textContent = '请检查比例和旧效果剩余时间。比例需为 0–7，小时需为 0–24，分钟需为 0–59。';
           $('error').hidden = false;
           return;
         }
@@ -391,13 +416,9 @@
 
       dayButtons.forEach((button) => button.addEventListener('click', () => setMaturityDay(Number(button.dataset.day))));
       document.querySelectorAll('input, select').forEach((control) => control.addEventListener('input', calculate));
+      $('reset').addEventListener('click', resetInputsForSelectedCrop);
       $('refresh').addEventListener('click', calculate);
-      maturityTime.value = `${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`;
-      // Default estimate: eight hours from now, rounded to a whole minute.
-      const initial = new Date(Date.now() + 8 * 3600 * 1000);
-      setMaturityDay(Math.floor((new Date(initial.getFullYear(), initial.getMonth(), initial.getDate()) - new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) / 86400000));
-      maturityTime.value = `${pad(initial.getHours())}:${pad(initial.getMinutes())}`;
-      calculate();
+      resetInputsForSelectedCrop();
       window.setInterval(calculate, 15000);
     })();
   </script>
