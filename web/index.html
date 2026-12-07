@@ -70,6 +70,9 @@
     .result-value { margin: 0; color: #26342a; font-size: 18px; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
     .result.primary .result-label { color: #39734f; }
     .result.primary .result-value { color: var(--green-dark); font-size: clamp(24px, 5vw, 32px); line-height: 1.2; }
+    .result.actionable { border-color: #9acbab; background: #f0f9f1; }
+    .result.actionable .result-value { color: var(--green-dark); }
+    .result.actionable .result-note { color: var(--green-dark); font-weight: 700; }
     .result-note { margin: 7px 0 0; color: #667d6c; font-size: 12px; }
     .plan { margin-top: 18px; overflow: hidden; }
     .plan-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 17px 20px 12px; }
@@ -174,9 +177,10 @@
     </section>
 
     <section class="results" aria-live="polite" aria-label="计算结果">
-      <article class="result">
+      <article id="earliestWaterCard" class="result">
         <p class="result-label">下次最早可浇水</p>
         <p id="earliestWater" class="result-value">—</p>
+        <p id="earliestWaterNote" class="result-note" hidden></p>
       </article>
       <article class="result">
         <p class="result-label">该次减少成熟</p>
@@ -272,12 +276,20 @@
         const earliestWait = Math.ceil(Math.max(0, minimumSeconds - elapsedSinceWater));
         const earliestWater = new Date(now.getTime() + earliestWait * 1000);
         const reductionAt = (elapsed) => roundSeconds(baseReduction * clamp(elapsed / wetSeconds, 0, 1));
+        const earliestRemaining = Math.max(0, Math.floor((maturity.getTime() - earliestWater.getTime()) / 1000));
+        const immediateMaturityAtEarliest = maturity > earliestWater
+          && reductionAt(elapsedSinceWater + earliestWait) >= earliestRemaining;
         const effectiveReductionAt = (elapsed, targetMaturity, waterAt) => Math.min(
           reductionAt(elapsed),
           Math.max(0, Math.floor((targetMaturity.getTime() - waterAt.getTime()) / 1000)),
         );
 
         setOutput('earliestWater', maturity <= earliestWater ? '成熟前已无法再浇水' : formatDateTime(earliestWater));
+        $('earliestWaterCard').classList.toggle('actionable', immediateMaturityAtEarliest);
+        $('earliestWaterNote').hidden = !immediateMaturityAtEarliest;
+        $('earliestWaterNote').textContent = earliestWait === 0
+          ? '现在浇水即可立即成熟'
+          : '到这个时间浇水后即可立即成熟';
         setOutput('earliestReduction', maturity <= earliestWater ? '—' : formatDuration(
           effectiveReductionAt(elapsedSinceWater + earliestWait, maturity, earliestWater),
         ));
@@ -363,7 +375,9 @@
           setOutput('latestReduction', '—');
         }
         setOutput('earliestMaturity', formatDateTime(forecastMaturity));
-        $('maturityNote').textContent = finalByWatering ? `预计第 ${finalWaterCount} 次浇水后成熟` : '按计划浇水后的预计成熟时间';
+        $('maturityNote').textContent = immediateMaturityAtEarliest
+          ? (earliestWait === 0 ? '现在浇水，作物就会立即成熟' : '最早可浇水时，作物会立即成熟')
+          : (finalByWatering ? `预计第 ${finalWaterCount} 次浇水后成熟` : '按计划浇水后的预计成熟时间');
         if (list.children.length === 0) {
           $('planEmpty').textContent = '预计成熟前无需再次浇水。';
           $('planEmpty').hidden = false;
