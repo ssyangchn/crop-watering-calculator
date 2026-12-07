@@ -284,6 +284,7 @@
           Math.max(0, Math.floor((targetMaturity.getTime() - waterAt.getTime()) / 1000)),
         );
 
+        // When watering now would finish growth, the concise "当前" state is clearer than a timestamp.
         setOutput('earliestWater', maturity <= earliestWater
           ? '成熟前已无法再浇水'
           : (immediateMaturityAtEarliest && earliestWait === 0 ? '当前' : formatDateTime(earliestWater)));
