@@ -195,6 +195,7 @@
       <article class="result">
         <p class="result-label">下次最晚浇水</p>
         <p id="latestWater" class="result-value">—</p>
+        <p id="latestWaterNote" class="result-note" hidden></p>
       </article>
       <article class="result">
         <p class="result-label">该次减少成熟</p>
@@ -282,6 +283,7 @@
         setOutput('earliestMaturity', '—');
         $('earliestWaterCard').classList.remove('actionable');
         $('earliestWaterNote').hidden = true;
+        $('latestWaterNote').hidden = true;
         $('maturityNote').textContent = '';
         $('planList').replaceChildren();
         $('planEmpty').hidden = true;
@@ -473,9 +475,25 @@
         });
 
         const firstPlannedWater = steps[0] || null;
+        $('latestWaterNote').hidden = true;
         if (firstPlannedWater) {
           setOutput('latestWater', formatDateTime(firstPlannedWater.when));
           setOutput('latestReduction', formatDuration(firstPlannedWater.saved));
+          if (firstPlannedWater.reason === '提前浇水' && steps.length >= 2) {
+            const firstSec = Math.round((firstPlannedWater.when.getTime() - now.getTime()) / 1000);
+            const secondSec = Math.round((steps[1].when.getTime() - now.getTime()) / 1000);
+            const minFirstSec = Math.max(earliestWait, secondSec - wetSeconds);
+            if (minFirstSec < firstSec) {
+              $('latestWaterNote').hidden = false;
+              $('latestWaterNote').textContent = minFirstSec === 0
+                ? '现在起至此时刻前任意时间浇水，均可在预计时刻成熟'
+                : `${formatDateTime(new Date(now.getTime() + minFirstSec * 1000))} 起至此时刻前浇水，均可在预计时刻成熟`;
+              const firstKind = list.querySelector('.plan-item .plan-kind');
+              if (firstKind) {
+                firstKind.textContent = minFirstSec === 0 ? '· 提前浇水（现在起均可）' : '· 提前浇水（最早起均可）';
+              }
+            }
+          }
         } else {
           setOutput('latestWater', '无需再浇水');
           setOutput('latestReduction', '—');
