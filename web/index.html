@@ -252,10 +252,10 @@
       }
 
       function resetInputsForSelectedCrop() {
-        const p = Number(reductionPercent.value);
+        let p = Number(reductionPercent.value);
         if (!Number.isFinite(p) || p < 0 || p > 7) {
-          calculate();
-          return;
+          p = 7;
+          reductionPercent.value = '7';
         }
         const now = new Date();
         const tHours = Number(cropDuration.value);
@@ -274,8 +274,22 @@
         calculate();
       }
 
+      function clearResults() {
+        setOutput('earliestWater', '—');
+        setOutput('earliestReduction', '—');
+        setOutput('latestWater', '—');
+        setOutput('latestReduction', '—');
+        setOutput('earliestMaturity', '—');
+        $('earliestWaterCard').classList.remove('actionable');
+        $('earliestWaterNote').hidden = true;
+        $('maturityNote').textContent = '';
+        $('planList').replaceChildren();
+        $('planEmpty').hidden = true;
+      }
+
       function calculate() {
         const now = new Date();
+        now.setMilliseconds(0);
         $('nowText').textContent = `当前时间：${formatDateTime(now)}`;
         $('error').hidden = true;
         const tHours = Number(cropDuration.value);
@@ -285,6 +299,7 @@
         if (!Number.isFinite(p) || p < 0 || p > 7 || !Number.isFinite(oldHours) || oldHours < 0 || oldHours > 24 || !Number.isFinite(oldMinutes) || oldMinutes < 0 || oldMinutes > 59) {
           $('error').textContent = '请检查比例和旧效果剩余时间。比例需为 0–7，小时需为 0–24，分钟需为 0–59。';
           $('error').hidden = false;
+          clearResults();
           return;
         }
 
@@ -293,6 +308,7 @@
         if (maturity <= now) {
           $('error').textContent = '预计成熟时间需晚于当前时间；请调整时刻或选择明天/后天。';
           $('error').hidden = false;
+          clearResults();
           return;
         }
 
@@ -343,7 +359,7 @@
         let previousWater = lastWater;
         let finalByWatering = false;
         let finalWaterCount = 0;
-        let firstPlannedWater = null;
+        const steps = [];
         const maxCycles = 1000;
 
         for (let number = 1; number <= maxCycles; number++) {
@@ -388,17 +404,75 @@
             previousWater = waterAt;
           }
 
-          if (firstPlannedWater === null) firstPlannedWater = { when: waterAt, saved };
-          const item = document.createElement('li');
-          item.className = 'plan-item';
-          item.innerHTML = `<span class="plan-number">第 ${number} 次</span><span><span class="plan-time"></span> <span class="plan-kind"></span></span><span class="plan-saved"></span>`;
-          item.querySelector('.plan-time').textContent = formatDateTime(waterAt);
-          item.querySelector('.plan-kind').textContent = `· ${reason}`;
-          item.querySelector('.plan-saved').textContent = `−${formatDuration(saved)}`;
-          list.append(item);
+          steps.push({ when: waterAt, saved, reason });
           if (finalByWatering) break;
         }
 
+        // If natural maturity falls within minimumSeconds after the last greedy watering,
+        // pulling earlier waterings forward can fit one extra watering and mature sooner.
+        if (!finalByWatering && steps.length > 0) {
+          const k = steps.length;
+          const naturalSeconds = Math.floor((forecastMaturity.getTime() - now.getTime()) / 1000);
+          const totalSeconds = Math.floor((maturity.getTime() - now.getTime()) / 1000);
+          const minFinalSecond = earliestWait + k * minimumSeconds;
+
+          const buildPulledSchedule = (finalSecond) => {
+            const times = new Array(k + 1);
+            times[k] = finalSecond;
+            for (let i = k - 1; i >= 0; i--) {
+              const greedySecond = Math.round((steps[i].when.getTime() - now.getTime()) / 1000);
+              times[i] = Math.min(greedySecond, times[i + 1] - minimumSeconds);
+            }
+            let remaining = totalSeconds;
+            let prevSecond = -elapsedSinceWater;
+            const candidate = [];
+            for (let i = 0; i <= k; i++) {
+              const t = times[i];
+              const rawSaved = reductionAt(t - prevSecond);
+              const cap = Math.max(0, remaining - t);
+              const saved = Math.min(rawSaved, cap);
+              remaining -= saved;
+              const greedySecond = i < k ? Math.round((steps[i].when.getTime() - now.getTime()) / 1000) : null;
+              const reason = i === k ? '浇后立即成熟' : (t < greedySecond ? '提前浇水' : '旧效果结束');
+              candidate.push({ when: new Date(now.getTime() + t * 1000), saved, reason });
+              prevSecond = t;
+            }
+            return { candidate, maturesAtWatering: remaining <= times[k] };
+          };
+
+          let low = minFinalSecond;
+          let high = naturalSeconds - 1;
+          let bestResult = null;
+          while (low <= high) {
+            const mid = Math.floor((low + high) / 2);
+            const result = buildPulledSchedule(mid);
+            if (result.maturesAtWatering) {
+              bestResult = { second: mid, candidate: result.candidate };
+              high = mid - 1;
+            } else {
+              low = mid + 1;
+            }
+          }
+
+          if (bestResult) {
+            steps.splice(0, steps.length, ...bestResult.candidate);
+            forecastMaturity = new Date(now.getTime() + bestResult.second * 1000);
+            finalByWatering = true;
+            finalWaterCount = steps.length;
+          }
+        }
+
+        steps.forEach((step, index) => {
+          const item = document.createElement('li');
+          item.className = 'plan-item';
+          item.innerHTML = `<span class="plan-number">第 ${index + 1} 次</span><span><span class="plan-time"></span> <span class="plan-kind"></span></span><span class="plan-saved"></span>`;
+          item.querySelector('.plan-time').textContent = formatDateTime(step.when);
+          item.querySelector('.plan-kind').textContent = `· ${step.reason}`;
+          item.querySelector('.plan-saved').textContent = `−${formatDuration(step.saved)}`;
+          list.append(item);
+        });
+
+        const firstPlannedWater = steps[0] || null;
         if (firstPlannedWater) {
           setOutput('latestWater', formatDateTime(firstPlannedWater.when));
           setOutput('latestReduction', formatDuration(firstPlannedWater.saved));
